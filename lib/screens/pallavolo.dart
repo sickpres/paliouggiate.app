@@ -7,6 +7,7 @@ import '../push.dart';
 import '../widgets/comuni.dart';
 import '../widgets/griglia_mese.dart';
 import '../widgets/icone_tratto.dart';
+import 'sponsor.dart';
 
 // il rione scelto nel filtro resta selezionato anche alle aperture successive (chiaveRione, in push.dart),
 // e cosi' la vista (mese o elenco completo)
@@ -19,12 +20,13 @@ class _Dati {
   final Edizione edizione;
   final CalendarioPartite cal;
   final List<Rione> rioni;
-  _Dati(this.edizione, this.cal, this.rioni);
+  final List<Sponsor> vetrina; // sponsor estratti dal portale, da mostrare tra le partite
+  _Dati(this.edizione, this.cal, this.rioni, this.vetrina);
 }
 
 Future<_Dati> _carica() async {
-  final r = await Future.wait([Api.instance.edizione(), Api.instance.partite('pallavolo'), rioniInCache()]);
-  return _Dati(r[0] as Edizione, r[1] as CalendarioPartite, r[2] as List<Rione>);
+  final r = await Future.wait([Api.instance.edizione(), Api.instance.partite('pallavolo'), rioniInCache(), vetrinaSponsor()]);
+  return _Dati(r[0] as Edizione, r[1] as CalendarioPartite, r[2] as List<Rione>, r[3] as List<Sponsor>);
 }
 
 /// Scheda Pallavolo: il calendario delle partite, a mese o in elenco completo, di tutti o di un rione solo.
@@ -185,8 +187,10 @@ class _PaginaPallavoloState extends State<PaginaPallavolo> {
       }
       righe.add(_PartitaTile(p, rioni, sel));
     }
-    righe.add(const SizedBox(height: 24));
-    return ListView(physics: const AlwaysScrollableScrollPhysics(), children: righe);
+    return ListView(physics: const AlwaysScrollableScrollPhysics(), children: [
+      ...conSponsor(righe, d.vetrina, conta: (w) => w is _PartitaTile),
+      const SizedBox(height: 24),
+    ]);
   }
 }
 
@@ -263,6 +267,8 @@ class _VistaMeseState extends State<_VistaMese> {
               )
             else
               for (final p in delGiorno) _PartitaTile(p, widget.rioni, widget.sel),
+            // uno sponsor sotto le partite: cambia con il giorno scelto
+            if (widget.d.vetrina.isNotEmpty) FasciaSponsor(widget.d.vetrina[_giorno.day % widget.d.vetrina.length]),
             if (senzaData)
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

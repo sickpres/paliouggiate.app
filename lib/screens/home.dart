@@ -9,6 +9,7 @@ import 'giochi.dart';
 import 'oggi.dart';
 import 'pallavolo.dart';
 import 'rioni.dart';
+import 'sponsor.dart';
 
 // solo per le schermate di prova nel simulatore: --dart-define=PROVA_PALLAVOLO=true
 const _provaPallavolo = bool.fromEnvironment('PROVA_PALLAVOLO');
@@ -45,6 +46,10 @@ class _HomeState extends State<Home> {
     if (_provaRioni) {
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaginaRioni())));
+    }
+    if (provaSponsor > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaginaSponsor(id: provaSponsor, nome: 'Sponsor'))));
     }
     if (_provaDocumenti) {
       WidgetsBinding.instance.addPostFrameCallback(

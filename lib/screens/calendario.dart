@@ -10,16 +10,18 @@ import '../widgets/griglia_mese.dart';
 import '../widgets/icone_tratto.dart';
 import 'gioco.dart';
 import 'home.dart';
+import 'sponsor.dart';
 
 class _Programma {
   final Edizione edizione;
   final List<Voce> voci;
-  _Programma(this.edizione, this.voci);
+  final List<Sponsor> vetrina; // sponsor estratti dal portale, da mostrare tra gli appuntamenti
+  _Programma(this.edizione, this.voci, this.vetrina);
 }
 
 Future<_Programma> _carica() async {
-  final r = await Future.wait([Api.instance.edizione(), Api.instance.calendario()]);
-  return _Programma(r[0] as Edizione, r[1] as List<Voce>);
+  final r = await Future.wait([Api.instance.edizione(), Api.instance.calendario(), vetrinaSponsor()]);
+  return _Programma(r[0] as Edizione, r[1] as List<Voce>, r[2] as List<Sponsor>);
 }
 
 // filtro per eta': resta lo stesso alle aperture successive. La vista invece parte sempre dal programma con le foto;
@@ -81,7 +83,7 @@ class _PaginaCalendarioState extends State<PaginaCalendario> {
       ),
       body: DatiRemoti<_Programma>(carica: _carica, costruisci: (context, p) {
         final voci = p.voci.where((v) => _perEta(v, _filtro)).toList();
-        return _mese ? _VistaMese(p.edizione, voci) : _VistaProgramma(voci, filtrato: _filtro != null);
+        return _mese ? _VistaMese(p.edizione, voci, p.vetrina) : _VistaProgramma(voci, p.vetrina, filtrato: _filtro != null);
       }),
     );
   }
@@ -91,7 +93,8 @@ class _PaginaCalendarioState extends State<PaginaCalendario> {
 class _VistaMese extends StatefulWidget {
   final Edizione edizione;
   final List<Voce> voci;
-  const _VistaMese(this.edizione, this.voci);
+  final List<Sponsor> vetrina;
+  const _VistaMese(this.edizione, this.voci, this.vetrina);
 
   @override
   State<_VistaMese> createState() => _VistaMeseState();
@@ -155,6 +158,8 @@ class _VistaMeseState extends State<_VistaMese> {
               )
             else
               for (final v in delGiorno) SchedaVoce(v),
+            // uno sponsor sotto gli appuntamenti: cambia con il giorno scelto
+            if (widget.vetrina.isNotEmpty) FasciaSponsor(widget.vetrina[_giorno.day % widget.vetrina.length]),
           ],
         ),
       ),
@@ -168,8 +173,9 @@ const _giorniBrevi = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
 /// in schede con la foto del gioco.
 class _VistaProgramma extends StatefulWidget {
   final List<Voce> voci;
+  final List<Sponsor> vetrina;
   final bool filtrato;
-  const _VistaProgramma(this.voci, {required this.filtrato});
+  const _VistaProgramma(this.voci, this.vetrina, {required this.filtrato});
 
   @override
   State<_VistaProgramma> createState() => _VistaProgrammaState();
@@ -241,7 +247,12 @@ class _VistaProgrammaState extends State<_VistaProgramma> {
             ],
           ),
         ),
-      Expanded(child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: righe)),
+      Expanded(
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: conSponsor(righe, widget.vetrina, conta: (w) => w is SchedaVoce),
+        ),
+      ),
     ]);
   }
 }

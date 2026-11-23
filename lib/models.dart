@@ -296,6 +296,44 @@ class Sponsor {
   factory Sponsor.fromJson(Map<String, dynamic> j) => Sponsor(_i(j['id']), _s(j['nome']), _s(j['sito']));
 }
 
+/// Promozione in corso di uno sponsor; le date (facoltative) dicono da quando e fino a quando vale.
+class Promozione {
+  final String titolo;
+  final String testo;
+  final DateTime? dal;
+  final DateTime? al;
+  Promozione(this.titolo, this.testo, this.dal, this.al);
+
+  factory Promozione.fromJson(Map<String, dynamic> j) =>
+      Promozione(_s(j['titolo']), _s(j['testo']), DateTime.tryParse(_s(j['dal'])), DateTime.tryParse(_s(j['al'])));
+}
+
+/// Pagina di uno sponsor (GET /api/sponsor/:id): foto del negozio, presentazione, recapiti, orari e promozioni.
+class SchedaSponsor {
+  final Sponsor sponsor;
+  final String descrizione;
+  final String indirizzo;
+  final String telefono;
+  final List<String> orari; // sette testi, da lunedi' a domenica; vuoto = non indicato
+  final String notaOrari;
+  final List<FotoRione> foto; // id e versione, nell'ordine scelto nel pannello
+  final List<Promozione> promozioni;
+  SchedaSponsor({required this.sponsor, this.descrizione = '', this.indirizzo = '', this.telefono = '', this.orari = const [], this.notaOrari = '', this.foto = const [], this.promozioni = const []});
+
+  bool get haOrari => orari.any((o) => o.isNotEmpty) || notaOrari.isNotEmpty;
+
+  factory SchedaSponsor.fromJson(Map<String, dynamic> j) => SchedaSponsor(
+        sponsor: Sponsor.fromJson(j),
+        descrizione: _s(j['descrizione']),
+        indirizzo: _s(j['indirizzo']),
+        telefono: _s(j['telefono']),
+        orari: [for (final o in (j['orari'] as List? ?? const [])) _s(o).trim()],
+        notaOrari: _s(j['nota_orari']),
+        foto: [for (final f in (j['foto'] as List? ?? const [])) if (f is Map) FotoRione(_i(f['id']), _s(f['v']))],
+        promozioni: [for (final p in (j['promozioni'] as List? ?? const [])) if (p is Map) Promozione.fromJson(Map<String, dynamic>.from(p))],
+      );
+}
+
 /// Una partita di un gioco a squadre (GET /api/partite/pallavolo).
 class Partita {
   final int id;

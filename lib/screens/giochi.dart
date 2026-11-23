@@ -7,6 +7,7 @@ import '../widgets/comuni.dart';
 import '../widgets/foto_gioco.dart';
 import '../widgets/griglia_mese.dart';
 import 'gioco.dart';
+import 'sponsor.dart';
 
 // --dart-define=PROVA_CERCA=testo scrive nel campo di ricerca; PROVA_GIOCO=id apre la pagina del gioco (schermate di prova)
 const _provaCerca = String.fromEnvironment('PROVA_CERCA');
@@ -28,8 +29,11 @@ class _Scheda {
 // filtro per eta' scelto: resta lo stesso alle aperture successive
 const _kEta = 'eta_giochi';
 
-Future<List<_Scheda>> _carica() async {
-  final r = await Future.wait([Api.instance.giochi(), Api.instance.calendario()]);
+/// I giochi e la fila di sponsor (estratti dal portale) da mostrare tra le loro righe.
+typedef _Dati = ({List<_Scheda> schede, List<Sponsor> vetrina});
+
+Future<_Dati> _carica() async {
+  final r = await Future.wait([Api.instance.giochi(), Api.instance.calendario(), vetrinaSponsor()]);
   final pubblicati = r[0] as List<Gioco>;
   final voci = (r[1] as List<Voce>).where((v) => !v.evento && v.giocoId != null);
   final perGioco = <int, List<Voce>>{};
@@ -43,7 +47,7 @@ Future<List<_Scheda>> _carica() async {
   perGioco.forEach((id, s) => schede.add(_Scheda(id, s.first.titolo, s.first.tipo, s, null)));
   // in ordine alfabetico, senza badare a maiuscole e accenti
   schede.sort((a, b) => _semplice(a.nome).compareTo(_semplice(b.nome)));
-  return schede;
+  return (schede: schede, vetrina: r[2] as List<Sponsor>);
 }
 
 // ricerca senza badare a maiuscole e accenti, parola per parola
@@ -138,9 +142,10 @@ class _PaginaGiochiState extends State<PaginaGiochi> {
           ),
         ),
         Expanded(
-          child: DatiRemoti<List<_Scheda>>(
+          child: DatiRemoti<_Dati>(
             carica: _carica,
-            costruisci: (context, tutte) {
+            costruisci: (context, dati) {
+              final tutte = dati.schede;
               if (tutte.isEmpty) {
                 return ListView(physics: const AlwaysScrollableScrollPhysics(), children: const [
                   Messaggio(icona: Icons.sports, titolo: 'Nessun gioco in programma', testo: 'I giochi dell\'edizione compariranno qui.'),
@@ -156,7 +161,7 @@ class _PaginaGiochiState extends State<PaginaGiochi> {
                     _cerca.text.trim().isEmpty
                         ? const Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco per questa età')
                         : Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco trovato', testo: 'Nessun gioco corrisponde a «${_cerca.text.trim()}».'),
-                  for (final s in schede) _RigaGioco(s),
+                  ...conSponsor([for (final s in schede) _RigaGioco(s)], dati.vetrina),
                 ],
               );
             },

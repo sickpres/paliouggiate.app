@@ -81,6 +81,12 @@ class Api {
 
   Future<List<Sponsor>> sponsor() async => _lista(await _get('sponsor')).map(Sponsor.fromJson).toList();
 
+  /// Fila di sponsor estratti a sorte dal portale, ciascuno in proporzione alla somma versata: nell'ordine in cui
+  /// vanno mostrati tra le righe di Calendario, Giochi e Pallavolo. Cambia a ogni richiesta.
+  Future<List<Sponsor>> vetrinaSponsor() async => _lista(await _get('sponsor/vetrina')).map(Sponsor.fromJson).toList();
+  Future<SchedaSponsor> schedaSponsor(int id) async => SchedaSponsor.fromJson(_mappa(await _get('sponsor/$id')));
+  String fotoSponsor(int sponsorId, FotoRione f) => '${url('sponsor/$sponsorId/foto/${f.id}')}?v=${f.v}';
+
   String logoRione(Rione r) => '${url('rioni/${r.id}/logo')}?v=${r.logoVersione}';
   String fotoGioco(SchedaGioco g) => '${url('giochi/${g.id}/foto')}?v=${g.fotoVersione}';
   String simboloRione(Rione r) => '${url('rioni/${r.id}/simbolo')}?v=${r.simboloVersione}';
