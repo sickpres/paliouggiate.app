@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
@@ -52,74 +53,155 @@ List<Widget> conSponsor(List<Widget> righe, List<Sponsor> vetrina, {bool Functio
   return out;
 }
 
-/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina.
-class FasciaSponsor extends StatelessWidget {
+/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina. Il riquadro prende la forma del logo, che lo
+/// riempie tutto senza margini ne' scritte: largo quanto la lista e alto in proporzione; un logo quadrato o alto si
+/// ferma a [_altezzaMassima] e il riquadro si stringe, centrato.
+class FasciaSponsor extends StatefulWidget {
   final Sponsor s;
   const FasciaSponsor(this.s, {super.key});
 
   @override
+  State<FasciaSponsor> createState() => _FasciaSponsorState();
+}
+
+class _FasciaSponsorState extends State<FasciaSponsor> {
+  static const _altezzaMassima = 170.0;
+
+  late NetworkImage _logo;
+  ImageStream? _flusso;
+  late final _ascolto = ImageStreamListener(
+    (info, _) {
+      final i = info.image;
+      if (mounted && i.height > 0) setState(() => _rapporto = i.width / i.height);
+    },
+    onError: (_, __) {
+      if (mounted) setState(() => _mancante = true);
+    },
+  );
+  double? _rapporto; // larghezza / altezza del logo, appena si conosce
+  bool _mancante = false;
+
+  void _carica() {
+    _logo = NetworkImage(Api.instance.logoSponsor(widget.s), headers: Riservata.intestazioniImmagini(widget.s));
+    _flusso?.removeListener(_ascolto);
+    _flusso = _logo.resolve(createLocalImageConfiguration(context))..addListener(_ascolto);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_flusso == null) _carica();
+  }
+
+  @override
+  void didUpdateWidget(FasciaSponsor vecchio) {
+    super.didUpdateWidget(vecchio);
+    if (vecchio.s.id != widget.s.id || vecchio.s.riservato != widget.s.riservato) {
+      _rapporto = null;
+      _mancante = false;
+      _carica();
+    }
+  }
+
+  @override
+  void dispose() {
+    _flusso?.removeListener(_ascolto);
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    return Semantics(
-      button: true,
-      label: 'Sponsor: ${s.nome}',
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        // i loghi sono pensati per fondo chiaro anche in tema scuro
-        color: Colors.white,
-        child: InkWell(
-          onTap: () => apriSponsor(context, s),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-            child: Row(children: [
-              ExcludeSemantics(
-                child: Text('SPONSOR',
-                    style: t.textTheme.labelSmall?.copyWith(color: Colors.black54, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: SizedBox(
-                  height: 56,
-                  child: Image.network(
-                    Api.instance.logoSponsor(s),
-                    headers: Riservata.intestazioniImmagini(s),
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                    errorBuilder: (_, __, ___) => Center(
-                      child: Text(s.nome,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: t.textTheme.titleSmall?.copyWith(color: Colors.black87, fontWeight: FontWeight.w800)),
-                    ),
-                  ),
+    final s = widget.s;
+    final rapporto = _rapporto;
+    final Widget dentro;
+    if (rapporto != null) {
+      dentro = ConstrainedBox(
+        constraints: const BoxConstraints(maxHeight: _altezzaMassima),
+        child: AspectRatio(aspectRatio: rapporto, child: Image(image: _logo, fit: BoxFit.fill, excludeFromSemantics: true)),
+      );
+    } else {
+      // logo in arrivo (riquadro vuoto) oppure mancante (il nome dello sponsor)
+      dentro = SizedBox(
+        height: 72,
+        width: double.infinity,
+        child: _mancante
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Text(s.nome,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: t.textTheme.titleSmall?.copyWith(color: Colors.black87, fontWeight: FontWeight.w800)),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right, color: Colors.black45),
-            ]),
-          ),
+              )
+            : null,
+      );
+    }
+    return Center(
+      child: Semantics(
+        button: true,
+        label: 'Sponsor: ${s.nome}',
+        child: Card(
+          clipBehavior: Clip.antiAlias,
+          // i loghi sono pensati per fondo chiaro anche in tema scuro
+          color: Colors.white,
+          child: Stack(children: [
+            dentro,
+            Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => apriSponsor(context, s)))),
+          ]),
         ),
       ),
     );
   }
 }
 
-/// Pagina di uno sponsor: foto del negozio, presentazione, promozioni in corso, orari di apertura e recapiti.
-class PaginaSponsor extends StatelessWidget {
+/// Pagina di uno sponsor: in testa la prima foto del negozio a tutta larghezza (fin sotto la barra di stato), sotto
+/// il nome su una riga sola, poi tre schede: Info (presentazione, contatti, orari di apertura), Foto e Promozioni.
+class PaginaSponsor extends StatefulWidget {
   final int id;
   final String nome;
   final bool riservato; // dall'Area riservata o scelto per la dimostrazione: anche se non e' ancora pubblico
   const PaginaSponsor({super.key, required this.id, required this.nome, this.riservato = false});
 
   @override
+  State<PaginaSponsor> createState() => _PaginaSponsorState();
+}
+
+class _PaginaSponsorState extends State<PaginaSponsor> {
+  late Future<SchedaSponsor> _futuro = _carica();
+
+  Future<SchedaSponsor> _carica() => widget.riservato ? Riservata.schedaSponsor(widget.id) : Api.instance.schedaSponsor(widget.id);
+
+  Future<void> _ricarica() async {
+    final f = _carica();
+    setState(() => _futuro = f);
+    try {
+      await f;
+    } catch (_) {
+      // l'errore lo mostra la pagina
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: DatiRemoti<SchedaSponsor>(
-        carica: () => riservato ? Riservata.schedaSponsor(id) : Api.instance.schedaSponsor(id),
-        costruisci: (context, s) => _Contenuto(s),
-      ),
+    return FutureBuilder<SchedaSponsor>(
+      future: _futuro,
+      builder: (context, s) {
+        if (s.connectionState == ConnectionState.done && s.hasData) return _Scheda(s.data!, _ricarica);
+        return Scaffold(
+          appBar: AppBar(title: Text(widget.nome, maxLines: 1, overflow: TextOverflow.ellipsis)),
+          body: s.hasError
+              ? Messaggio(
+                  icona: Icons.cloud_off,
+                  titolo: 'Impossibile caricare i dati',
+                  testo: s.error is ApiException ? s.error.toString() : 'Dati non leggibili. Riprova più tardi.',
+                  azione: FilledButton.tonalIcon(onPressed: _ricarica, icon: const Icon(Icons.refresh), label: const Text('Riprova')),
+                )
+              : const Center(child: CircularProgressIndicator()),
+        );
+      },
     );
   }
 }
@@ -135,218 +217,266 @@ Future<void> _apri(BuildContext context, Uri? uri, String errore) async {
   if (!ok) avvisi.showSnackBar(SnackBar(content: Text(errore)));
 }
 
-class _Contenuto extends StatelessWidget {
+class _Scheda extends StatelessWidget {
   final SchedaSponsor s;
-  const _Contenuto(this.s);
+  final Future<void> Function() ricarica;
+  const _Scheda(this.s, this.ricarica);
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
     final sp = s.sponsor;
-    final oggi = oggiApp().weekday - 1;
-    final vuota = s.foto.isEmpty && s.descrizione.isEmpty && s.promozioni.isEmpty && !s.haOrari && s.indirizzo.isEmpty && s.telefono.isEmpty;
-    final numero = s.telefono.replaceAll(RegExp(r'[^0-9+]'), '');
-
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.only(bottom: 32),
-      children: [
-        if (s.foto.isNotEmpty) Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 0), child: _Foto(s)),
-        // logo su fondo bianco, come nelle liste
-        Card(
-          color: Colors.white,
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
+    Widget scheda(List<Widget> figli) => RefreshIndicator(
+          onRefresh: ricarica,
+          child: ListView(physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.only(top: 8, bottom: 32), children: figli),
+        );
+    return DefaultTabController(
+      length: 3,
+      child: Scaffold(
+        body: Column(children: [
+          _Intestazione(s),
+          // il nome intero su una riga: se e' lungo il carattere si riduce
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: SizedBox(
-              height: 96,
+              width: double.infinity,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Semantics(header: true, child: Text(sp.nome, maxLines: 1, softWrap: false, style: t.textTheme.headlineSmall)),
+              ),
+            ),
+          ),
+          TabBar(
+            labelColor: t.colorScheme.secondary,
+            unselectedLabelColor: t.colorScheme.onSurfaceVariant,
+            indicatorColor: t.colorScheme.secondary,
+            dividerColor: t.colorScheme.outlineVariant,
+            labelStyle: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
+            unselectedLabelStyle: t.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
+            tabs: const [Tab(text: 'Info'), Tab(text: 'Foto'), Tab(text: 'Promozioni')],
+          ),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: TabBarView(children: [scheda(_info(context)), scheda(_foto(context)), scheda(_promozioni(context))]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  // ---------- Info: presentazione, contatti, orari di apertura ----------
+  List<Widget> _info(BuildContext context) {
+    final t = Theme.of(context);
+    final sp = s.sponsor;
+    final oggi = oggiApp().weekday - 1;
+    final contatti = s.indirizzo.isNotEmpty || s.telefono.isNotEmpty || sp.sito.isNotEmpty;
+    final numero = s.telefono.replaceAll(RegExp('[^0-9+]'), '');
+    return [
+      if (s.descrizione.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+          child: Text(s.descrizione, style: t.textTheme.bodyLarge?.copyWith(height: 1.4)),
+        ),
+      if (s.descrizione.isEmpty && !s.haOrari && !contatti)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          child: Text('${sp.nome} sostiene il Palio dei rioni. Grazie!',
+              textAlign: TextAlign.center, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+        ),
+      if (contatti) ...[
+        const Sezione('Contatti'),
+        Card(
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            if (s.indirizzo.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.place_outlined),
+                title: Text(s.indirizzo),
+                subtitle: const Text('Apri nelle mappe'),
+                onTap: () => _apri(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${sp.nome}, ${s.indirizzo}'}),
+                    'Impossibile aprire le mappe'),
+              ),
+            if (s.telefono.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.phone_outlined),
+                title: Text(s.telefono),
+                subtitle: const Text('Chiama'),
+                onTap: numero.isEmpty ? null : () => _apri(context, Uri(scheme: 'tel', path: numero), 'Impossibile avviare la chiamata'),
+              ),
+            if (sp.sito.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.language),
+                title: Text(sp.sito.replaceFirst(RegExp('^https?://(www[.])?'), '').replaceFirst(RegExp('/\$'), '')),
+                subtitle: const Text('Apri il sito'),
+                onTap: () => _apri(context, Uri.tryParse(sp.sito), 'Impossibile aprire il sito'),
+              ),
+          ]),
+        ),
+      ],
+      if (s.haOrari) ...[
+        const Sezione('Orari di apertura'),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (var i = 0; i < s.orari.length && i < giorni.length; i++)
+                if (s.orari[i].isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    // il giorno di oggi in grassetto
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      SizedBox(
+                        width: 104,
+                        child: Text(giorni[i], style: t.textTheme.bodyMedium?.copyWith(fontWeight: i == oggi ? FontWeight.w800 : FontWeight.w500)),
+                      ),
+                      Expanded(
+                        child: Text(s.orari[i],
+                            style: t.textTheme.bodyMedium?.copyWith(
+                                fontWeight: i == oggi ? FontWeight.w800 : FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
+                      ),
+                    ]),
+                  ),
+              if (s.notaOrari.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 2),
+                  child: Text(s.notaOrari, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic)),
+                ),
+            ]),
+          ),
+        ),
+      ],
+    ];
+  }
+
+  // ---------- Foto: tutte le foto del negozio, una sotto l'altra ----------
+  List<Widget> _foto(BuildContext context) {
+    final t = Theme.of(context);
+    final fondo = ColoredBox(color: t.colorScheme.surfaceContainerHighest);
+    if (s.foto.isEmpty) return const [Messaggio(icona: Icons.photo_library_outlined, titolo: 'Nessuna foto')];
+    return [
+      for (var i = 0; i < s.foto.length; i++)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
               child: Image.network(
-                Api.instance.logoSponsor(sp),
-                headers: Riservata.intestazioniImmagini(sp),
-                fit: BoxFit.contain,
-                semanticLabel: 'Logo di ${sp.nome}',
-                errorBuilder: (_, __, ___) => Center(child: Icon(Icons.storefront, size: 48, color: t.colorScheme.primary)),
+                Api.instance.fotoSponsor(s.sponsor, s.foto[i]),
+                headers: Riservata.intestazioniImmagini(s.sponsor),
+                fit: BoxFit.cover,
+                semanticLabel: 'Foto ${i + 1} di ${s.foto.length} di ${s.sponsor.nome}',
+                loadingBuilder: (context, figlio, avanzamento) => avanzamento == null ? figlio : fondo,
+                errorBuilder: (context, e, st) => fondo,
               ),
             ),
           ),
         ),
-        if (s.descrizione.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(s.descrizione, style: t.textTheme.bodyLarge?.copyWith(height: 1.4)),
-          ),
-        if (vuota)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: Text('${sp.nome} sostiene il Palio dei rioni. Grazie!',
-                textAlign: TextAlign.center, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSurfaceVariant)),
-          ),
+    ];
+  }
 
-        if (s.promozioni.isNotEmpty) ...[
-          const Sezione('Promozioni'),
-          for (final p in s.promozioni)
-            Card(
-              color: t.colorScheme.secondaryContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Icon(Icons.local_offer, color: t.colorScheme.onSecondaryContainer),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(p.titolo, style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
-                      if (p.testo.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: Text(p.testo, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSecondaryContainer)),
-                        ),
-                      if (p.al != null)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 6),
-                          child: Text('Fino al ${dataBreve(p.al!)}',
-                              style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w700)),
-                        ),
-                    ]),
-                  ),
+  // ---------- Promozioni in corso ----------
+  List<Widget> _promozioni(BuildContext context) {
+    final t = Theme.of(context);
+    if (s.promozioni.isEmpty) return const [Messaggio(icona: Icons.local_offer_outlined, titolo: 'Nessuna promozione in corso')];
+    return [
+      for (final p in s.promozioni)
+        Card(
+          color: t.colorScheme.secondaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Icon(Icons.local_offer, color: t.colorScheme.onSecondaryContainer),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(p.titolo, style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
+                  if (p.testo.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(p.testo, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSecondaryContainer)),
+                    ),
+                  if (p.al != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text('Fino al ${dataBreve(p.al!)}',
+                          style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w700)),
+                    ),
                 ]),
               ),
-            ),
-        ],
-
-        if (s.haOrari) ...[
-          const Sezione('Orari di apertura'),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (var i = 0; i < s.orari.length && i < giorni.length; i++)
-                  if (s.orari[i].isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 4),
-                      // il giorno di oggi in grassetto
-                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        SizedBox(
-                          width: 104,
-                          child: Text(giorni[i], style: t.textTheme.bodyMedium?.copyWith(fontWeight: i == oggi ? FontWeight.w800 : FontWeight.w500)),
-                        ),
-                        Expanded(
-                          child: Text(s.orari[i],
-                              style: t.textTheme.bodyMedium?.copyWith(
-                                  fontWeight: i == oggi ? FontWeight.w800 : FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()])),
-                        ),
-                      ]),
-                    ),
-                if (s.notaOrari.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6, bottom: 2),
-                    child: Text(s.notaOrari, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant, fontStyle: FontStyle.italic)),
-                  ),
-              ]),
-            ),
-          ),
-        ],
-
-        if (s.indirizzo.isNotEmpty || s.telefono.isNotEmpty || sp.sito.isNotEmpty) ...[
-          const Sezione('Contatti'),
-          Card(
-            clipBehavior: Clip.antiAlias,
-            child: Column(children: [
-              if (s.indirizzo.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(s.indirizzo),
-                  subtitle: const Text('Apri nelle mappe'),
-                  onTap: () => _apri(context, Uri.https('www.google.com', '/maps/search/', {'api': '1', 'query': '${sp.nome}, ${s.indirizzo}'}),
-                      'Impossibile aprire le mappe'),
-                ),
-              if (s.telefono.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.phone_outlined),
-                  title: Text(s.telefono),
-                  subtitle: const Text('Chiama'),
-                  onTap: numero.isEmpty ? null : () => _apri(context, Uri(scheme: 'tel', path: numero), 'Impossibile avviare la chiamata'),
-                ),
-              if (sp.sito.isNotEmpty)
-                ListTile(
-                  leading: const Icon(Icons.language),
-                  title: Text(sp.sito.replaceFirst(RegExp(r'^https?://(www\.)?'), '').replaceFirst(RegExp(r'/$'), '')),
-                  subtitle: const Text('Apri il sito'),
-                  onTap: () => _apri(context, Uri.tryParse(sp.sito), 'Impossibile aprire il sito'),
-                ),
             ]),
           ),
-        ],
-      ],
-    );
+        ),
+    ];
   }
 }
 
-/// Foto del negozio: scorrono a carosello, con i pallini sotto se sono piu' d'una.
-class _Foto extends StatefulWidget {
+/// Testata della pagina: la prima foto del negozio da bordo a bordo, fin sotto la barra di stato, con il tasto per
+/// tornare indietro sopra. Senza foto, il logo su fondo bianco.
+class _Intestazione extends StatelessWidget {
   final SchedaSponsor s;
-  const _Foto(this.s);
-
-  @override
-  State<_Foto> createState() => _FotoState();
-}
-
-class _FotoState extends State<_Foto> {
-  final _pagine = PageController();
-  int _vista = 0;
-
-  @override
-  void dispose() {
-    _pagine.dispose();
-    super.dispose();
-  }
+  const _Intestazione(this.s);
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final s = widget.s;
+    final sp = s.sponsor;
+    final sopra = MediaQuery.paddingOf(context).top;
+    final conFoto = s.foto.isNotEmpty;
     final fondo = ColoredBox(color: t.colorScheme.surfaceContainerHighest);
-    return Column(children: [
-      ClipRRect(
-        borderRadius: BorderRadius.circular(20),
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: PageView.builder(
-            controller: _pagine,
-            itemCount: s.foto.length,
-            onPageChanged: (i) => setState(() => _vista = i),
-            itemBuilder: (context, i) => Image.network(
-              Api.instance.fotoSponsor(s.sponsor, s.foto[i]),
-              headers: Riservata.intestazioniImmagini(s.sponsor),
+    final logo = Padding(
+      padding: EdgeInsets.fromLTRB(24, sopra + 12, 24, 12),
+      child: Image.network(
+        Api.instance.logoSponsor(sp),
+        headers: Riservata.intestazioniImmagini(sp),
+        fit: BoxFit.contain,
+        semanticLabel: 'Logo di ${sp.nome}',
+        errorBuilder: (_, __, ___) => Center(child: Icon(Icons.storefront, size: 56, color: t.colorScheme.primary)),
+      ),
+    );
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      // sulla foto (scurita in alto) le icone della barra di stato chiare; sul logo, a fondo bianco, scure
+      value: conFoto ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: AspectRatio(
+        aspectRatio: 16 / 9,
+        child: Stack(fit: StackFit.expand, children: [
+          if (conFoto)
+            Image.network(
+              Api.instance.fotoSponsor(sp, s.foto.first),
+              headers: Riservata.intestazioniImmagini(sp),
               fit: BoxFit.cover,
-              semanticLabel: 'Foto ${i + 1} di ${s.foto.length} di ${s.sponsor.nome}',
+              semanticLabel: 'Foto di ${sp.nome}',
               loadingBuilder: (context, figlio, avanzamento) => avanzamento == null ? figlio : fondo,
-              errorBuilder: (context, e, st) => fondo,
+              errorBuilder: (context, e, st) => ColoredBox(color: Colors.white, child: logo),
+            )
+          else
+            ColoredBox(color: Colors.white, child: logo),
+          if (conFoto)
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment(0, -0.2), colors: [Color(0x8C000000), Color(0x00000000)]),
+              ),
+            ),
+          Positioned(
+            top: sopra + 4,
+            left: 8,
+            child: Material(
+              color: Colors.black45,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: IconButton(
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+                onPressed: () => Navigator.of(context).maybePop(),
+              ),
             ),
           ),
-        ),
+        ]),
       ),
-      if (s.foto.length > 1)
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            for (var i = 0; i < s.foto.length; i++)
-              GestureDetector(
-                onTap: () => _pagine.animateToPage(i, duration: const Duration(milliseconds: 300), curve: Curves.easeOut),
-                child: Semantics(
-                  label: 'Foto ${i + 1}',
-                  selected: i == _vista,
-                  button: true,
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-                    width: i == _vista ? 10 : 8,
-                    height: i == _vista ? 10 : 8,
-                    decoration: BoxDecoration(shape: BoxShape.circle, color: i == _vista ? t.colorScheme.secondary : t.colorScheme.outlineVariant),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-    ]);
+    );
   }
 }
