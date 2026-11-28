@@ -14,6 +14,8 @@ String intervallo(DateTime? a, DateTime? b) {
   if (a == null) return '';
   if (b == null || b == a) return dataBreve(a);
   if (a.year == b.year && a.month == b.month) return '${a.day}–${b.day} ${mesi[a.month - 1]} ${a.year}';
+  // mesi diversi nello stesso anno: l'anno solo sulla data di fine («26 giugno – 17 luglio 2027»)
+  if (a.year == b.year) return '${a.day} ${mesi[a.month - 1]} – ${dataBreve(b)}';
   return '${dataBreve(a)} – ${dataBreve(b)}';
 }
 
