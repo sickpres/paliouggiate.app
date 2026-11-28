@@ -53,103 +53,46 @@ List<Widget> conSponsor(List<Widget> righe, List<Sponsor> vetrina, {bool Functio
   return out;
 }
 
-/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina. Il riquadro prende la forma del logo, che lo
-/// riempie tutto senza margini ne' scritte: largo quanto la lista e alto in proporzione; un logo quadrato o alto si
-/// ferma a [_altezzaMassima] e il riquadro si stringe, centrato.
-class FasciaSponsor extends StatefulWidget {
+/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina. Riquadro basso, largo quanto la lista e alto
+/// un sesto (6:1), senza scritte: un logo 6:1 lo riempie tutto; uno con altre proporzioni si vede intero, centrato
+/// sul fondo bianco (non viene tagliato).
+class FasciaSponsor extends StatelessWidget {
   final Sponsor s;
   const FasciaSponsor(this.s, {super.key});
 
-  @override
-  State<FasciaSponsor> createState() => _FasciaSponsorState();
-}
-
-class _FasciaSponsorState extends State<FasciaSponsor> {
-  static const _altezzaMassima = 170.0;
-
-  late NetworkImage _logo;
-  ImageStream? _flusso;
-  late final _ascolto = ImageStreamListener(
-    (info, _) {
-      final i = info.image;
-      if (mounted && i.height > 0) setState(() => _rapporto = i.width / i.height);
-    },
-    onError: (_, __) {
-      if (mounted) setState(() => _mancante = true);
-    },
-  );
-  double? _rapporto; // larghezza / altezza del logo, appena si conosce
-  bool _mancante = false;
-
-  void _carica() {
-    _logo = NetworkImage(Api.instance.logoSponsor(widget.s), headers: Riservata.intestazioniImmagini(widget.s));
-    _flusso?.removeListener(_ascolto);
-    _flusso = _logo.resolve(createLocalImageConfiguration(context))..addListener(_ascolto);
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_flusso == null) _carica();
-  }
-
-  @override
-  void didUpdateWidget(FasciaSponsor vecchio) {
-    super.didUpdateWidget(vecchio);
-    if (vecchio.s.id != widget.s.id || vecchio.s.riservato != widget.s.riservato) {
-      _rapporto = null;
-      _mancante = false;
-      _carica();
-    }
-  }
-
-  @override
-  void dispose() {
-    _flusso?.removeListener(_ascolto);
-    super.dispose();
-  }
+  static const proporzioni = 6.0;
 
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final s = widget.s;
-    final rapporto = _rapporto;
-    final Widget dentro;
-    if (rapporto != null) {
-      dentro = ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: _altezzaMassima),
-        child: AspectRatio(aspectRatio: rapporto, child: Image(image: _logo, fit: BoxFit.fill, excludeFromSemantics: true)),
-      );
-    } else {
-      // logo in arrivo (riquadro vuoto) oppure mancante (il nome dello sponsor)
-      dentro = SizedBox(
-        height: 72,
-        width: double.infinity,
-        child: _mancante
-            ? Center(
+    return Semantics(
+      button: true,
+      label: 'Sponsor: ${s.nome}',
+      child: Card(
+        clipBehavior: Clip.antiAlias,
+        // i loghi sono pensati per fondo chiaro anche in tema scuro
+        color: Colors.white,
+        child: AspectRatio(
+          aspectRatio: proporzioni,
+          child: Stack(fit: StackFit.expand, children: [
+            Image.network(
+              Api.instance.logoSponsor(s),
+              headers: Riservata.intestazioniImmagini(s),
+              fit: BoxFit.contain,
+              excludeFromSemantics: true,
+              // logo mancante: il nome dello sponsor
+              errorBuilder: (_, __, ___) => Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Text(s.nome,
-                      maxLines: 2,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.center,
                       style: t.textTheme.titleSmall?.copyWith(color: Colors.black87, fontWeight: FontWeight.w800)),
                 ),
-              )
-            : null,
-      );
-    }
-    return Center(
-      child: Semantics(
-        button: true,
-        label: 'Sponsor: ${s.nome}',
-        child: Card(
-          clipBehavior: Clip.antiAlias,
-          // i loghi sono pensati per fondo chiaro anche in tema scuro
-          color: Colors.white,
-          child: Stack(children: [
-            dentro,
-            Positioned.fill(child: Material(type: MaterialType.transparency, child: InkWell(onTap: () => apriSponsor(context, s)))),
+              ),
+            ),
+            Material(type: MaterialType.transparency, child: InkWell(onTap: () => apriSponsor(context, s))),
           ]),
         ),
       ),
