@@ -95,6 +95,9 @@ class Api {
   Future<SchedaSponsor> schedaSponsor(int id) async => SchedaSponsor.fromJson(_mappa(await _get('sponsor/$id')));
   String fotoSponsor(Sponsor s, FotoRione f) => '${url('${s.riservato ? 'riservata/' : ''}sponsor/${s.id}/foto/${f.id}')}?v=${f.v}';
 
+  String fotoPromozione(Sponsor s, Promozione p) =>
+      '${url('${s.riservato ? 'riservata/' : ''}sponsor/${s.id}/promozioni/${p.id}/foto')}?v=${p.fotoVersione}';
+
   String logoRione(Rione r) => '${url('rioni/${r.id}/logo')}?v=${r.logoVersione}';
   String fotoGioco(SchedaGioco g) => '${url('giochi/${g.id}/foto')}?v=${g.fotoVersione}';
   String simboloRione(Rione r) => '${url('rioni/${r.id}/simbolo')}?v=${r.simboloVersione}';

@@ -302,14 +302,18 @@ class Sponsor {
 
 /// Promozione in corso di uno sponsor; le date (facoltative) dicono da quando e fino a quando vale.
 class Promozione {
+  final int id;
   final String titolo;
   final String testo;
   final DateTime? dal;
   final DateTime? al;
-  Promozione(this.titolo, this.testo, this.dal, this.al);
+  final bool haFoto; // immagine caricata dal pannello
+  final String fotoVersione;
+  Promozione(this.titolo, this.testo, this.dal, this.al, {this.id = 0, this.haFoto = false, this.fotoVersione = ''});
 
-  factory Promozione.fromJson(Map<String, dynamic> j) =>
-      Promozione(_s(j['titolo']), _s(j['testo']), DateTime.tryParse(_s(j['dal'])), DateTime.tryParse(_s(j['al'])));
+  factory Promozione.fromJson(Map<String, dynamic> j) => Promozione(
+      _s(j['titolo']), _s(j['testo']), DateTime.tryParse(_s(j['dal'])), DateTime.tryParse(_s(j['al'])),
+      id: _i(j['id']), haFoto: j['ha_foto'] == true, fotoVersione: _s(j['foto_v']));
 }
 
 /// Pagina di uno sponsor (GET /api/sponsor/:id): foto del negozio, presentazione, recapiti, orari e promozioni.

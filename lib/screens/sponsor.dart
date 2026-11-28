@@ -384,32 +384,53 @@ class _Scheda extends StatelessWidget {
     final t = Theme.of(context);
     if (s.promozioni.isEmpty) return const [Messaggio(icona: Icons.local_offer_outlined, titolo: 'Nessuna promozione in corso')];
     return [
+      // riquadro alto: in testa l'immagine della promozione (se c'e'), sotto titolo, testo e scadenza
       for (final p in s.promozioni)
         Card(
           color: t.colorScheme.secondaryContainer,
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(Icons.local_offer, color: t.colorScheme.onSecondaryContainer),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.titolo, style: t.textTheme.titleMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
-                  if (p.testo.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(p.testo, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSecondaryContainer)),
-                    ),
-                  if (p.al != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Text('Fino al ${dataBreve(p.al!)}',
-                          style: t.textTheme.labelMedium?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w700)),
-                    ),
+          clipBehavior: Clip.antiAlias,
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (p.haFoto)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Image.network(
+                  Api.instance.fotoPromozione(s.sponsor, p),
+                  headers: Riservata.intestazioniImmagini(s.sponsor),
+                  fit: BoxFit.cover,
+                  excludeFromSemantics: true,
+                  loadingBuilder: (context, figlio, avanzamento) =>
+                      avanzamento == null ? figlio : ColoredBox(color: t.colorScheme.surfaceContainerHighest),
+                  errorBuilder: (context, e, st) => const SizedBox.shrink(),
+                ),
+              ),
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: p.haFoto ? 0 : 132),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 20, 18, 22),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Icon(Icons.local_offer, size: 28, color: t.colorScheme.onSecondaryContainer),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(p.titolo, style: t.textTheme.titleLarge?.copyWith(color: t.colorScheme.onSecondaryContainer, height: 1.2)),
+                      if (p.testo.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(p.testo, style: t.textTheme.bodyLarge?.copyWith(color: t.colorScheme.onSecondaryContainer, height: 1.35)),
+                        ),
+                      if (p.al != null)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: Text('Fino al ${dataBreve(p.al!)}',
+                              style: t.textTheme.labelLarge?.copyWith(color: t.colorScheme.onSecondaryContainer, fontWeight: FontWeight.w800)),
+                        ),
+                    ]),
+                  ),
                 ]),
               ),
-            ]),
-          ),
+            ),
+          ]),
         ),
     ];
   }
