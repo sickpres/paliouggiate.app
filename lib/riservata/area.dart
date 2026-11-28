@@ -340,7 +340,7 @@ class _ElencoSponsorState extends State<_ElencoSponsor> {
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Text(s.sponsor.nome, style: t.textTheme.titleMedium?.copyWith(height: 1.2)),
                         const SizedBox(height: 2),
-                        Text([if (s.citta.isNotEmpty) s.citta, s.pubblico ? 'Pubblico' : 'Non pubblico'].join(' · '),
+                        Text(s.pubblico ? 'Pubblico' : 'Non pubblico',
                             style: t.textTheme.bodySmall?.copyWith(
                                 color: s.pubblico ? t.colorScheme.onSurfaceVariant : t.colorScheme.tertiary, fontWeight: s.pubblico ? null : FontWeight.w800)),
                       ]),
