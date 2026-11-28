@@ -53,14 +53,10 @@ List<Widget> conSponsor(List<Widget> righe, List<Sponsor> vetrina, {bool Functio
   return out;
 }
 
-/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina. Riquadro basso, largo quanto la lista e alto
-/// un sesto (6:1), senza scritte: un logo 6:1 lo riempie tutto; uno con altre proporzioni si vede intero, centrato
-/// sul fondo bianco (non viene tagliato).
+/// Logo di uno sponsor tra le righe di una lista: tocco = la sua pagina.
 class FasciaSponsor extends StatelessWidget {
   final Sponsor s;
   const FasciaSponsor(this.s, {super.key});
-
-  static const proporzioni = 6.0;
 
   @override
   Widget build(BuildContext context) {
@@ -72,28 +68,38 @@ class FasciaSponsor extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         // i loghi sono pensati per fondo chiaro anche in tema scuro
         color: Colors.white,
-        child: AspectRatio(
-          aspectRatio: proporzioni,
-          child: Stack(fit: StackFit.expand, children: [
-            Image.network(
-              Api.instance.logoSponsor(s),
-              headers: Riservata.intestazioniImmagini(s),
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
-              // logo mancante: il nome dello sponsor
-              errorBuilder: (_, __, ___) => Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Text(s.nome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: t.textTheme.titleSmall?.copyWith(color: Colors.black87, fontWeight: FontWeight.w800)),
+        child: InkWell(
+          onTap: () => apriSponsor(context, s),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+            child: Row(children: [
+              ExcludeSemantics(
+                child: Text('SPONSOR',
+                    style: t.textTheme.labelSmall?.copyWith(color: Colors.black54, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 56,
+                  child: Image.network(
+                    Api.instance.logoSponsor(s),
+                    headers: Riservata.intestazioniImmagini(s),
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                    errorBuilder: (_, __, ___) => Center(
+                      child: Text(s.nome,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.center,
+                          style: t.textTheme.titleSmall?.copyWith(color: Colors.black87, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
                 ),
               ),
-            ),
-            Material(type: MaterialType.transparency, child: InkWell(onTap: () => apriSponsor(context, s))),
-          ]),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right, color: Colors.black45),
+            ]),
+          ),
         ),
       ),
     );
