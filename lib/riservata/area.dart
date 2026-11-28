@@ -256,6 +256,7 @@ class _ElencoSponsor extends StatefulWidget {
 class _ElencoSponsorState extends State<_ElencoSponsor> {
   late Set<int> _demo = {...widget.d.demo};
   final _cerca = TextEditingController();
+  bool _soloScelti = false;
 
   @override
   void dispose() {
@@ -279,7 +280,10 @@ class _ElencoSponsorState extends State<_ElencoSponsor> {
     final t = Theme.of(context);
     final tutti = widget.d.lista;
     final q = _cerca.text.trim().toLowerCase();
-    final lista = q.isEmpty ? tutti : tutti.where((s) => s.sponsor.nome.toLowerCase().contains(q)).toList();
+    // «selezionato» = con la spunta: scelto su questo telefono oppure già pubblico
+    final lista = tutti
+        .where((s) => (q.isEmpty || s.sponsor.nome.toLowerCase().contains(q)) && (!_soloScelti || s.pubblico || _demo.contains(s.sponsor.id)))
+        .toList();
     return _lista([
       if (tutti.isEmpty)
         const Messaggio(icona: Icons.storefront_outlined, titolo: 'Nessuno sponsor', testo: 'Gli sponsor si aggiungono dal portale.')
@@ -305,10 +309,22 @@ class _ElencoSponsorState extends State<_ElencoSponsor> {
             ),
           ),
         ),
+      if (tutti.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: FilterChip(
+              label: const Text('Solo selezionati'),
+              selected: _soloScelti,
+              onSelected: (v) => setState(() => _soloScelti = v),
+            ),
+          ),
+        ),
       if (tutti.isNotEmpty && lista.isEmpty)
         Padding(
           padding: const EdgeInsets.all(24),
-          child: Text('Nessuno sponsor trovato', textAlign: TextAlign.center, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          child: Text(_soloScelti && q.isEmpty ? 'Nessuno sponsor selezionato' : 'Nessuno sponsor trovato', textAlign: TextAlign.center, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ),
       for (final s in lista)
         Card(
