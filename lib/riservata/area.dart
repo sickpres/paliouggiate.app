@@ -255,6 +255,13 @@ class _ElencoSponsor extends StatefulWidget {
 
 class _ElencoSponsorState extends State<_ElencoSponsor> {
   late Set<int> _demo = {...widget.d.demo};
+  final _cerca = TextEditingController();
+
+  @override
+  void dispose() {
+    _cerca.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(_ElencoSponsor vecchio) {
@@ -270,17 +277,38 @@ class _ElencoSponsorState extends State<_ElencoSponsor> {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context);
-    final lista = widget.d.lista;
+    final tutti = widget.d.lista;
+    final q = _cerca.text.trim().toLowerCase();
+    final lista = q.isEmpty ? tutti : tutti.where((s) => s.sponsor.nome.toLowerCase().contains(q)).toList();
     return _lista([
-      if (lista.isEmpty)
+      if (tutti.isEmpty)
         const Messaggio(icona: Icons.storefront_outlined, titolo: 'Nessuno sponsor', testo: 'Gli sponsor si aggiungono dal portale.')
       else
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: Text(
-              'Spunta gli sponsor da mostrare su questo telefono: i loro loghi compaiono in Calendario, Giochi e Pallavolo '
-              'solo qui, anche se non sono ancora pubblici.',
-              style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          child: TextField(
+            controller: _cerca,
+            onChanged: (_) => setState(() {}),
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'Cerca uno sponsor',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: q.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'Cancella la ricerca',
+                      icon: const Icon(Icons.close),
+                      onPressed: () => setState(_cerca.clear),
+                    ),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+              isDense: true,
+            ),
+          ),
+        ),
+      if (tutti.isNotEmpty && lista.isEmpty)
+        Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text('Nessuno sponsor trovato', textAlign: TextAlign.center, style: t.textTheme.bodyMedium?.copyWith(color: t.colorScheme.onSurfaceVariant)),
         ),
       for (final s in lista)
         Card(
