@@ -13,10 +13,21 @@ import 'riservata.dart';
 // serve comunque un gettone valido salvato sul dispositivo
 const provaAreaRiservata = int.fromEnvironment('PROVA_AREA_RISERVATA');
 
-/// Dal tocco sulla versione (pagina «Documenti»): chiede il PIN e, se e' giusto, apre l'Area riservata.
+/// Dal tocco sulla versione (pagina «Documenti»): chiede il PIN e, se e' giusto, apre l'Area riservata. Nelle 24 ore
+/// dopo un PIN giusto si entra senza chiederlo di nuovo.
+bool _apertura = false; // un tocco alla volta, mentre si controlla il PIN ricordato
+
 Future<void> apriAreaRiservata(BuildContext context) async {
+  if (_apertura) return;
+  _apertura = true;
   final nav = Navigator.of(context);
-  if (!await chiediPin(context)) return;
+  try {
+    if (!await Riservata.pinRicordato()) {
+      if (!context.mounted || !await chiediPin(context)) return;
+    }
+  } finally {
+    _apertura = false;
+  }
   await nav.push(MaterialPageRoute(builder: (_) => const PaginaAreaRiservata()));
   Riservata.annunciaDemo(); // usciti: se le spunte degli sponsor sono cambiate, i loghi dell'app si aggiornano
 }

@@ -7,8 +7,9 @@ import '../models.dart';
 /// «Area riservata» dello staff (server/riservata.js del portale): incontri, compiti, sponsor e risultati.
 ///
 /// Il PIN lo verifica il portale, che risponde con un gettone valido 30 giorni: resta su questo telefono e accompagna
-/// ogni richiesta (header X-Area-Riservata). Il PIN si chiede comunque ogni volta che si apre l'Area riservata; il
-/// gettone salvato serve a mostrare, fuori da li', gli sponsor scelti per la dimostrazione.
+/// ogni richiesta (header X-Area-Riservata). Inserito il PIN, il telefono lo ricorda per 24 ore: in quel tempo l'Area
+/// riservata si apre senza chiederlo (se nel frattempo il PIN e' stato cambiato dal portale, lo si richiede). Il
+/// gettone salvato serve anche a mostrare, fuori da li', gli sponsor scelti per la dimostrazione.
 ///
 /// Sponsor «demo»: gli id spuntati nell'elenco degli sponsor restano solo su questo telefono (mai sul portale). Quelli
 /// non ancora pubblici compaiono tra i loghi di Calendario, Giochi e Pallavolo soltanto qui, per mostrarli in negozio.
@@ -17,14 +18,18 @@ class Riservata {
 
   static const _kGettone = 'area_riservata_gettone';
   static const _kDemo = 'area_riservata_demo';
+  static const _kEntrato = 'area_riservata_entrato'; // quando e' stato inserito il PIN (millisecondi)
+  static const _durataPin = Duration(hours: 24);
 
   static String _gettone = '';
+  static int _entrato = 0;
   static Set<int> _demo = {};
   static Future<void>? _lettura;
 
   static Future<void> _pronta() => _lettura ??= () async {
         final p = await SharedPreferences.getInstance();
         _gettone = p.getString(_kGettone) ?? '';
+        _entrato = p.getInt(_kEntrato) ?? 0;
         _demo = {for (final x in p.getStringList(_kDemo) ?? const <String>[]) int.tryParse(x) ?? 0}..remove(0);
       }();
 
@@ -44,6 +49,25 @@ class Riservata {
     await _pronta();
     final r = await Api.instance.chiama('POST', 'riservata/accesso', corpo: {'pin': pin});
     await _salvaGettone(r is Map ? '${r['gettone'] ?? ''}' : '');
+    _entrato = DateTime.now().millisecondsSinceEpoch;
+    await (await SharedPreferences.getInstance()).setInt(_kEntrato, _entrato);
+  }
+
+  /// true se il PIN e' stato inserito su questo telefono da meno di 24 ore e il portale riconosce ancora il gettone
+  /// (cioe' il PIN non e' cambiato): l'Area riservata si apre senza chiederlo. Senza rete si entra lo stesso: saranno
+  /// le pagine a dire che i dati non si possono caricare.
+  static Future<bool> pinRicordato() async {
+    await _pronta();
+    final passati = DateTime.now().millisecondsSinceEpoch - _entrato;
+    if (_gettone.isEmpty || passati < 0 || passati >= _durataPin.inMilliseconds) return false;
+    try {
+      await _chiama('GET', 'stato');
+      return true;
+    } on ApiException catch (e) {
+      return e.status == 0;
+    } catch (_) {
+      return false;
+    }
   }
 
   static Future<dynamic> _chiama(String metodo, String path, {Object? corpo}) async {

@@ -8,6 +8,7 @@ const cifrePin = 6;
 
 /// Popup «Area riservata»: sei caselle per il PIN, solo tastiera numerica. La casella attiva si sposta da sola a ogni
 /// cifra (e torna indietro cancellando); alla sesta cifra il PIN parte verso il portale, che lo verifica.
+/// Il telefono ricorda il PIN giusto per 24 ore (Riservata.pinRicordato).
 /// Risponde true se il PIN e' giusto.
 Future<bool> chiediPin(BuildContext context) async =>
     await showDialog<bool>(context: context, builder: (_) => const _DialogoPin()) ?? false;
