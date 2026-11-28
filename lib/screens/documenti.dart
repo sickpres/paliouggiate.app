@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../riservata/area.dart';
 import '../widgets/comuni.dart';
 
 /// Pagina «Documenti» (regolamento e moduli): i documenti del portale nell'ordine scelto nel pannello. Un tocco sulla riga o
@@ -96,6 +97,7 @@ const _urlPrivacy = 'https://palio.comune.uggiateconronago.co.it/privacy.html';
 
 /// In fondo ai documenti: l'informativa sulla privacy dell'app, aperta nel browser dentro l'app.
 /// In fondo alla pagina la versione dell'app installata (es. «Versione 1.0.2 (6)»): utile quando qualcuno segnala un problema.
+/// Toccandola si apre l'«Area riservata» dello staff, dopo il PIN (riservata/area.dart).
 class _Versione extends StatelessWidget {
   const _Versione();
 
@@ -105,10 +107,17 @@ class _Versione extends StatelessWidget {
     return FutureBuilder<PackageInfo>(
       future: PackageInfo.fromPlatform(),
       builder: (context, s) => s.hasData
-          ? Padding(
-              padding: const EdgeInsets.only(top: 16),
-              child: Text('Versione ${s.data!.version} (${s.data!.buildNumber})',
-                  textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+          ? Center(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => apriAreaRiservata(context),
+                // area di tocco comoda (48 pt) intorno alla scritta
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                  child: Text('Versione ${s.data!.version} (${s.data!.buildNumber})',
+                      textAlign: TextAlign.center, style: t.textTheme.bodySmall?.copyWith(color: t.colorScheme.onSurfaceVariant)),
+                ),
+              ),
             )
           : const SizedBox.shrink(),
     );

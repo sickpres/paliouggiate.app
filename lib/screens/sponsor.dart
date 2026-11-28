@@ -3,16 +3,29 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../api.dart';
 import '../models.dart';
+import '../riservata/riservata.dart';
 import '../widgets/comuni.dart';
 
 // --dart-define=PROVA_SPONSOR=id apre la pagina di uno sponsor (schermate di prova)
 const provaSponsor = int.fromEnvironment('PROVA_SPONSOR');
 
 void apriSponsor(BuildContext context, Sponsor s) =>
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaginaSponsor(id: s.id, nome: s.nome)));
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaginaSponsor(id: s.id, nome: s.nome, riservato: s.riservato)));
 
 /// La fila degli sponsor da mostrare in una pagina: senza rete o senza sponsor la pagina resta com'e'.
+/// Sul telefono di chi, nell'Area riservata, ha scelto degli sponsor per la dimostrazione (non ancora pubblici),
+/// quelli entrano nella fila alternati agli altri, a partire dal primo posto: solo su quel telefono.
 Future<List<Sponsor>> vetrinaSponsor() async {
+  final r = await Future.wait([_vetrinaPubblica(), Riservata.sponsorDemo()]);
+  final pubblici = r[0], demo = r[1];
+  if (demo.isEmpty) return pubblici;
+  if (pubblici.isEmpty) return demo;
+  return [
+    for (var i = 0; i < pubblici.length; i++) ...[demo[i % demo.length], pubblici[i]],
+  ];
+}
+
+Future<List<Sponsor>> _vetrinaPubblica() async {
   try {
     return await Api.instance.vetrinaSponsor();
   } catch (_) {
@@ -69,6 +82,7 @@ class FasciaSponsor extends StatelessWidget {
                   height: 56,
                   child: Image.network(
                     Api.instance.logoSponsor(s),
+                    headers: Riservata.intestazioniImmagini(s),
                     fit: BoxFit.contain,
                     excludeFromSemantics: true,
                     errorBuilder: (_, __, ___) => Center(
@@ -95,14 +109,15 @@ class FasciaSponsor extends StatelessWidget {
 class PaginaSponsor extends StatelessWidget {
   final int id;
   final String nome;
-  const PaginaSponsor({super.key, required this.id, required this.nome});
+  final bool riservato; // dall'Area riservata o scelto per la dimostrazione: anche se non e' ancora pubblico
+  const PaginaSponsor({super.key, required this.id, required this.nome, this.riservato = false});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: Text(nome, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: DatiRemoti<SchedaSponsor>(
-        carica: () => Api.instance.schedaSponsor(id),
+        carica: () => riservato ? Riservata.schedaSponsor(id) : Api.instance.schedaSponsor(id),
         costruisci: (context, s) => _Contenuto(s),
       ),
     );
@@ -147,6 +162,7 @@ class _Contenuto extends StatelessWidget {
               height: 96,
               child: Image.network(
                 Api.instance.logoSponsor(sp),
+                headers: Riservata.intestazioniImmagini(sp),
                 fit: BoxFit.contain,
                 semanticLabel: 'Logo di ${sp.nome}',
                 errorBuilder: (_, __, ___) => Center(child: Icon(Icons.storefront, size: 48, color: t.colorScheme.primary)),
@@ -299,7 +315,8 @@ class _FotoState extends State<_Foto> {
             itemCount: s.foto.length,
             onPageChanged: (i) => setState(() => _vista = i),
             itemBuilder: (context, i) => Image.network(
-              Api.instance.fotoSponsor(s.sponsor.id, s.foto[i]),
+              Api.instance.fotoSponsor(s.sponsor, s.foto[i]),
+              headers: Riservata.intestazioniImmagini(s.sponsor),
               fit: BoxFit.cover,
               semanticLabel: 'Foto ${i + 1} di ${s.foto.length} di ${s.sponsor.nome}',
               loadingBuilder: (context, figlio, avanzamento) => avanzamento == null ? figlio : fondo,

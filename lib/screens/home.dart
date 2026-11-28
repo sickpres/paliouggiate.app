@@ -9,6 +9,8 @@ import 'giochi.dart';
 import 'oggi.dart';
 import 'pallavolo.dart';
 import 'rioni.dart';
+import '../riservata/area.dart';
+import '../riservata/riservata.dart';
 import 'sponsor.dart';
 
 // solo per le schermate di prova nel simulatore: --dart-define=PROVA_PALLAVOLO=true
@@ -51,6 +53,10 @@ class _HomeState extends State<Home> {
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaginaSponsor(id: provaSponsor, nome: 'Sponsor'))));
     }
+    if (provaAreaRiservata > 0) {
+      WidgetsBinding.instance.addPostFrameCallback(
+          (_) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaginaAreaRiservata(scheda: provaAreaRiservata - 1))));
+    }
     if (_provaDocumenti) {
       WidgetsBinding.instance.addPostFrameCallback(
           (_) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PaginaDocumenti())));
@@ -62,7 +68,15 @@ class _HomeState extends State<Home> {
     return ValueListenableBuilder<int>(
       valueListenable: schedaHome,
       builder: (context, scheda, _) => Scaffold(
-        body: IndexedStack(index: scheda, children: _pagine),
+        // quando nell'Area riservata cambia la scelta degli sponsor da mostrare su questo telefono, le pagine con i
+        // loghi (Calendario, Giochi, Pallavolo) si ricaricano
+        body: ValueListenableBuilder<int>(
+          valueListenable: Riservata.demoCambiata,
+          builder: (context, v, _) => IndexedStack(index: scheda, children: [
+            for (var i = 0; i < _pagine.length; i++)
+              if (i == 1 || i >= 3) KeyedSubtree(key: ValueKey('$i-$v'), child: _pagine[i]) else _pagine[i],
+          ]),
+        ),
         // sulla Home il menu prende il blu notte della foto, sulle altre schede resta bianco
         bottomNavigationBar: Theme(
           data: scheda == 0 ? temaHome : Theme.of(context),

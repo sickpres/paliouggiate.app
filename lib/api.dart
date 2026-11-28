@@ -18,7 +18,7 @@ class ApiException implements Exception {
   String toString() => message;
 }
 
-/// Client delle API pubbliche del portale: solo lettura, nessun accesso.
+/// Client delle API pubbliche del portale: solo lettura, nessun accesso (l'Area riservata e' in riservata/riservata.dart).
 class Api {
   Api._();
   static final Api instance = Api._();
@@ -29,10 +29,18 @@ class Api {
 
   String url(String path) => '$baseUrl/api/$path';
 
-  Future<dynamic> _get(String path) async {
+  Future<dynamic> _get(String path) => chiama('GET', path);
+
+  /// Richiesta al portale con risposta JSON. [intestazioni] e [corpo] (inviato come JSON) servono all'Area riservata.
+  Future<dynamic> chiama(String metodo, String path, {Map<String, String> intestazioni = const {}, Object? corpo}) async {
     final http.Response r;
     try {
-      r = await _client.get(Uri.parse(url(path)), headers: {'Accept': 'application/json'}).timeout(_timeout);
+      final richiesta = http.Request(metodo, Uri.parse(url(path)))..headers.addAll({'Accept': 'application/json', ...intestazioni});
+      if (corpo != null) {
+        richiesta.headers['Content-Type'] = 'application/json';
+        richiesta.body = jsonEncode(corpo);
+      }
+      r = await http.Response.fromStream(await _client.send(richiesta)).timeout(_timeout);
     } on TimeoutException {
       throw ApiException(0, 'Il server non risponde. Riprova tra poco.');
     } on SocketException {
@@ -85,13 +93,14 @@ class Api {
   /// vanno mostrati tra le righe di Calendario, Giochi e Pallavolo. Cambia a ogni richiesta.
   Future<List<Sponsor>> vetrinaSponsor() async => _lista(await _get('sponsor/vetrina')).map(Sponsor.fromJson).toList();
   Future<SchedaSponsor> schedaSponsor(int id) async => SchedaSponsor.fromJson(_mappa(await _get('sponsor/$id')));
-  String fotoSponsor(int sponsorId, FotoRione f) => '${url('sponsor/$sponsorId/foto/${f.id}')}?v=${f.v}';
+  String fotoSponsor(Sponsor s, FotoRione f) => '${url('${s.riservato ? 'riservata/' : ''}sponsor/${s.id}/foto/${f.id}')}?v=${f.v}';
 
   String logoRione(Rione r) => '${url('rioni/${r.id}/logo')}?v=${r.logoVersione}';
   String fotoGioco(SchedaGioco g) => '${url('giochi/${g.id}/foto')}?v=${g.fotoVersione}';
   String simboloRione(Rione r) => '${url('rioni/${r.id}/simbolo')}?v=${r.simboloVersione}';
   String fotoRione(Rione r, FotoRione f) => '${url('rioni/${r.id}/foto/${f.id}')}?v=${f.v}';
-  String logoSponsor(Sponsor s) => url('sponsor/${s.id}/logo');
+  // gli sponsor letti dall'Area riservata hanno il logo dietro il gettone (Riservata.intestazioniImmagini)
+  String logoSponsor(Sponsor s) => url('${s.riservato ? 'riservata/' : ''}sponsor/${s.id}/logo');
   // scarica=true: il portale manda il file come allegato, cosi' il telefono lo salva invece di mostrarlo
   String fileDocumento(Documento d, {bool scarica = false}) => '${url('documenti/${d.id}/file')}${scarica ? '?scarica=1' : ''}';
 }

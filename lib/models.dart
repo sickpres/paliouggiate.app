@@ -291,9 +291,13 @@ class Sponsor {
   final int id;
   final String nome;
   final String sito;
-  Sponsor(this.id, this.nome, this.sito);
+  /// true = letto dall'Area riservata (anche sponsor non ancora pubblici): logo, foto e pagina si chiedono alle API
+  /// riservate, con il gettone del dispositivo.
+  final bool riservato;
+  Sponsor(this.id, this.nome, this.sito, {this.riservato = false});
 
-  factory Sponsor.fromJson(Map<String, dynamic> j) => Sponsor(_i(j['id']), _s(j['nome']), _s(j['sito']));
+  factory Sponsor.fromJson(Map<String, dynamic> j, {bool riservato = false}) =>
+      Sponsor(_i(j['id']), _s(j['nome']), _s(j['sito']), riservato: riservato);
 }
 
 /// Promozione in corso di uno sponsor; le date (facoltative) dicono da quando e fino a quando vale.
@@ -322,8 +326,8 @@ class SchedaSponsor {
 
   bool get haOrari => orari.any((o) => o.isNotEmpty) || notaOrari.isNotEmpty;
 
-  factory SchedaSponsor.fromJson(Map<String, dynamic> j) => SchedaSponsor(
-        sponsor: Sponsor.fromJson(j),
+  factory SchedaSponsor.fromJson(Map<String, dynamic> j, {bool riservato = false}) => SchedaSponsor(
+        sponsor: Sponsor.fromJson(j, riservato: riservato),
         descrizione: _s(j['descrizione']),
         indirizzo: _s(j['indirizzo']),
         telefono: _s(j['telefono']),
