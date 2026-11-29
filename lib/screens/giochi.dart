@@ -152,17 +152,20 @@ class _PaginaGiochiState extends State<PaginaGiochi> {
                 ]);
               }
               final schede = tutte.where((s) => perEta(s.categoria, _filtro) && _trova(s, _cerca.text)).toList();
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.only(top: 4, bottom: 24),
-                children: [
-                  if (schede.isEmpty)
-                    _cerca.text.trim().isEmpty
-                        ? const Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco per questa età')
-                        : Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco trovato', testo: 'Nessun gioco corrisponde a «${_cerca.text.trim()}».'),
-                  ...conSponsor([for (final s in schede) _RigaGioco(s)], dati.vetrina),
-                ],
+              return VetrinaViva(
+                iniziale: dati.vetrina,
+                costruisci: (context, vetrina) => ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.only(top: 4, bottom: 24),
+                  children: [
+                    if (schede.isEmpty)
+                      _cerca.text.trim().isEmpty
+                          ? const Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco per questa età')
+                          : Messaggio(icona: Icons.search_off, titolo: 'Nessun gioco trovato', testo: 'Nessun gioco corrisponde a «${_cerca.text.trim()}».'),
+                    ...conSponsor([for (final s in schede) _RigaGioco(s)], vetrina),
+                  ],
+                ),
               );
             },
           ),

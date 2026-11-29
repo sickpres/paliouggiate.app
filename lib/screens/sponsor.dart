@@ -14,16 +14,67 @@ void apriSponsor(BuildContext context, Sponsor s) =>
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => PaginaSponsor(id: s.id, nome: s.nome, riservato: s.riservato)));
 
 /// La fila degli sponsor da mostrare in una pagina: senza rete o senza sponsor la pagina resta com'e'.
+/// A ogni chiamata il portale fa una nuova estrazione, in proporzione alle somme versate: l'ordine cambia sempre.
 /// Sul telefono di chi, nell'Area riservata, ha scelto degli sponsor per la dimostrazione (non ancora pubblici),
-/// quelli entrano nella fila alternati agli altri, a partire dal primo posto: solo su quel telefono.
+/// quelli entrano nella stessa estrazione: solo su quel telefono.
 Future<List<Sponsor>> vetrinaSponsor() async {
+  final conDemo = await Riservata.vetrinaDemo();
+  if (conDemo != null) return conDemo;
+  // portale non ancora aggiornato: come prima, gli sponsor scelti alternati agli altri, ma in ordine casuale
   final r = await Future.wait([_vetrinaPubblica(), Riservata.sponsorDemo()]);
-  final pubblici = r[0], demo = r[1];
+  final pubblici = r[0], demo = [...r[1]]..shuffle();
   if (demo.isEmpty) return pubblici;
   if (pubblici.isEmpty) return demo;
   return [
     for (var i = 0; i < pubblici.length; i++) ...[demo[i % demo.length], pubblici[i]],
   ];
+}
+
+/// Tiene la fila degli sponsor di una pagina e la fa estrarre di nuovo a ogni accesso: quando la pagina torna in
+/// vista (cambio di scheda nel menu in basso, ritorno da un'altra pagina). Finche' la nuova fila non arriva, o se non
+/// arriva, resta quella di prima. [iniziale] e' la fila caricata insieme ai dati della pagina.
+class VetrinaViva extends StatefulWidget {
+  final List<Sponsor> iniziale;
+  final Widget Function(BuildContext context, List<Sponsor> vetrina) costruisci;
+  const VetrinaViva({super.key, required this.iniziale, required this.costruisci});
+
+  @override
+  State<VetrinaViva> createState() => _VetrinaVivaState();
+}
+
+class _VetrinaVivaState extends State<VetrinaViva> {
+  late List<Sponsor> _fila = widget.iniziale;
+  bool? _inVista;
+  int _giro = 0;
+
+  @override
+  void didUpdateWidget(VetrinaViva vecchio) {
+    super.didUpdateWidget(vecchio);
+    // dati ricaricati (trascina per aggiornare): vale la fila appena arrivata
+    if (!identical(vecchio.iniziale, widget.iniziale)) {
+      _giro++;
+      _fila = widget.iniziale;
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // in vista = scheda scelta nell'IndexedStack della Home (Visibility) e pagina non coperta da un'altra (le pagine
+    // sotto hanno i ticker spenti)
+    final inVista = Visibility.of(context) && TickerMode.valuesOf(context).enabled;
+    if (inVista && _inVista == false) _estrai();
+    _inVista = inVista;
+  }
+
+  Future<void> _estrai() async {
+    final giro = ++_giro;
+    final nuova = await vetrinaSponsor();
+    if (mounted && giro == _giro && nuova.isNotEmpty) setState(() => _fila = nuova);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.costruisci(context, _fila);
 }
 
 Future<List<Sponsor>> _vetrinaPubblica() async {

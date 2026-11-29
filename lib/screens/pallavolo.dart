@@ -132,7 +132,13 @@ class _PaginaPallavoloState extends State<PaginaPallavolo> {
               }
               final rioni = {for (final r in d.rioni) r.id: r};
               final s = rioni.containsKey(_rione) ? _rione : null;
-              return _mese ? _VistaMese(d, rioni, s) : _elenco(context, d, rioni, s);
+              return VetrinaViva(
+                iniziale: d.vetrina,
+                costruisci: (context, vetrina) {
+                  final dati = _Dati(d.edizione, d.cal, d.rioni, vetrina);
+                  return _mese ? _VistaMese(dati, rioni, s) : _elenco(context, dati, rioni, s);
+                },
+              );
             }),
     );
   }

@@ -83,7 +83,11 @@ class _PaginaCalendarioState extends State<PaginaCalendario> {
       ),
       body: DatiRemoti<_Programma>(carica: _carica, costruisci: (context, p) {
         final voci = p.voci.where((v) => _perEta(v, _filtro)).toList();
-        return _mese ? _VistaMese(p.edizione, voci, p.vetrina) : _VistaProgramma(voci, p.vetrina, filtrato: _filtro != null);
+        return VetrinaViva(
+          iniziale: p.vetrina,
+          costruisci: (context, vetrina) =>
+              _mese ? _VistaMese(p.edizione, voci, vetrina) : _VistaProgramma(voci, vetrina, filtrato: _filtro != null),
+        );
       }),
     );
   }

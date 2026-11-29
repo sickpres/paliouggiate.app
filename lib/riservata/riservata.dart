@@ -124,6 +124,21 @@ class Riservata {
     await p.setStringList(_kDemo, [for (final x in _demo) '$x']);
   }
 
+  /// La fila dei loghi per questo telefono: sponsor pubblici e sponsor scelti qui per la dimostrazione, estratti insieme
+  /// dal portale in proporzione alle somme versate (una nuova estrazione a ogni richiesta). null = niente scelta,
+  /// niente gettone, niente rete o portale non aggiornato: si usa la fila di tutti.
+  static Future<List<Sponsor>?> vetrinaDemo() async {
+    try {
+      await _pronta();
+      if (_demo.isEmpty || _gettone.isEmpty) return null;
+      final ids = _demo.toList()..sort();
+      final fila = _lista(await _chiama('GET', 'sponsor/vetrina/${ids.take(200).join('-')}')).map((j) => Sponsor.fromJson(j, riservato: true)).toList();
+      return fila.isEmpty ? null : fila;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Gli sponsor scelti su questo telefono e non ancora pubblici, da aggiungere ai loghi dell'app. Niente scelta,
   /// niente gettone valido o niente rete: nessuno (e l'app resta quella di tutti).
   static Future<List<Sponsor>> sponsorDemo() async {
